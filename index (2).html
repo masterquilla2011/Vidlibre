@@ -1,0 +1,113 @@
+<!doctype html>
+<!-- Vidlibre. Licencia MIT (ver LICENSE) -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Vidlibre</title>
+<style>
+body{margin:0;padding-bottom:20px;background:#eef1f0;color:#1f2b2d;font:15px Roboto,sans-serif}
+header{padding:12px;background:#8fd3f7;color:#0d2f45}
+h1{margin:0 0 8px;font-size:22px}
+input,button{font:inherit;padding:9px;border:1px solid #bbc7c8;border-radius:18px;background:#fff;color:#1f2b2d;box-sizing:border-box}
+#q{width:70%}
+#go{width:28%;background:#d9f0fd}
+#key{width:100%;margin-top:8px}
+main{max-width:600px;margin:auto;padding:10px}
+iframe{width:100%;border:0}
+.v{display:block;width:100%;margin-bottom:14px;padding:0 0 10px;text-align:left;border-radius:12px;overflow:hidden}
+.v img{display:block;width:100%}
+.v b,.v small{display:block;padding:6px 12px 0}
+footer{padding:12px}
+footer a{display:block;margin-top:10px;color:#09577f}
+.ver main{max-width:1200px}
+#watch h2{font-size:19px;margin:10px 4px;color:#0d2f45}
+#watch p{margin:6px 4px;color:#46606e}
+#watch a{display:inline-block;margin:8px 4px;color:#09577f}
+#volver{margin:8px 4px}
+.ver iframe{background:#000;border-radius:14px}
+.ver .v{border:0;background:#dff1fc;padding:6px}
+.ver .v img{float:left;width:42%;margin-right:8px;border-radius:8px}
+.ver .v b,.ver .v small{padding:2px 0;overflow:hidden;font-size:13px}
+.ver footer{clear:both}
+@media (min-width:800px){
+.ver #watch{float:left;width:64%}
+.ver #grid{float:right;width:34%}
+.ver #msg{display:none}
+}
+</style>
+</head>
+<body>
+<header>
+<h1>Vidlibre</h1>
+<input id="q" type="search" placeholder="Buscar en YouTube" aria-label="Buscar en YouTube">
+<button id="go">Buscar</button>
+</header>
+<main>
+<div id="watch"></div>
+<p id="msg" role="status">Escribe algo y toca Buscar.</p>
+<div id="grid"></div>
+</main>
+<footer>
+<span>Videos de YouTube.</span>
+<a href="https://www.youtube.com/t/terms">Condiciones de YouTube</a>
+<a href="https://policies.google.com/privacy">Privacidad de Google</a>
+</footer>
+<script>
+function $(id){return document.getElementById(id)}
+var CLAVE='AIzaSyB5_w4Ta8qnRhzmOuAfXnnbYTGtiav5qtM';
+function texto(s){var t=document.createElement('textarea');t.innerHTML=s;return t.value}
+function el(tag,txt){var e=document.createElement(tag);if(txt)e.textContent=txt;return e}
+function buscar(){
+  var key=CLAVE;
+  if(key.indexOf('PEGA_')===0){$('msg').textContent='La app todavía no está configurada.';return}
+  $('msg').textContent='Buscando…';
+  var x=new XMLHttpRequest();
+  x.open('GET','https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&order=date&videoEmbeddable=true&maxResults=24&q='+encodeURIComponent($('q').value)+'&key='+encodeURIComponent(key));
+  x.onerror=function(){$('msg').textContent='No se pudo conectar.'};
+  x.onload=function(){
+    var d;
+    try{d=JSON.parse(x.responseText)}catch(e){x.onerror();return}
+    if(x.status!==200){$('msg').textContent='Error: '+(d.error&&d.error.message||x.status);return}
+    $('grid').innerHTML='';
+    d.items.forEach(function(v){
+      var b=el('button'),i=el('img');b.className='v';i.src=v.snippet.thumbnails.medium.url;i.alt='';
+      b.appendChild(i);b.appendChild(el('b',texto(v.snippet.title)));b.appendChild(el('small',texto(v.snippet.channelTitle)));
+      b.onclick=function(){ver(v,b,key)};$('grid').appendChild(b);
+    });
+    $('msg').textContent=d.items.length?'':'No hay resultados.';
+  };
+  x.send();
+}
+var actual;
+function ver(v,boton,key){
+  var id=v.id.videoId,f=el('iframe'),volver=el('button','‹ Volver'),datos=el('p'),a=el('a','Abrir en YouTube');
+  if(actual)actual.style.display='';
+  actual=boton;boton.style.display='none';
+  document.body.className='ver';
+  $('watch').innerHTML='';
+  f.setAttribute('referrerpolicy','strict-origin-when-cross-origin');
+  f.src='https://www.youtube.com/embed/'+encodeURIComponent(id);
+  f.setAttribute('allowfullscreen','');f.title='Reproductor de YouTube';
+  a.href='https://www.youtube.com/watch?v='+encodeURIComponent(id);
+  volver.id='volver';
+  volver.onclick=function(){$('watch').innerHTML='';document.body.className='';actual.style.display=''};
+  [f,el('h2',texto(v.snippet.title)),el('p',texto(v.snippet.channelTitle)),datos,a,volver].forEach(function(e){$('watch').appendChild(e)});
+  f.height=Math.round(f.offsetWidth*9/16);
+  window.scrollTo(0,0);
+  var x=new XMLHttpRequest();
+  x.open('GET','https://www.googleapis.com/youtube/v3/videos?part=statistics&id='+encodeURIComponent(id)+'&key='+encodeURIComponent(key));
+  x.onload=function(){
+    try{
+      var n=JSON.parse(x.responseText).items[0].statistics;
+      datos.textContent=Number(n.viewCount).toLocaleString('es')+' vistas'+(n.likeCount?' · '+Number(n.likeCount).toLocaleString('es')+' me gusta':'');
+    }catch(e){}
+  };
+  x.send();
+}
+$('go').onclick=buscar;
+$('q').onkeydown=function(e){if(e.keyCode===13)buscar()};
+</script>
+</body>
+</html>
