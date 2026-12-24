@@ -1,0 +1,83 @@
+<!doctype html>
+<!-- Vidlibre. Licencia MIT (ver LICENSE) -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Vidlibre</title>
+<style>
+body{margin:0;padding-bottom:20px;background:#eef1f0;color:#1f2b2d;font:15px Roboto,sans-serif}
+header{padding:12px;background:#8fd3f7;color:#0d2f45}
+h1{margin:0 0 8px;font-size:22px}
+input,button{font:inherit;padding:9px;border:1px solid #bbc7c8;border-radius:18px;background:#fff;color:#1f2b2d;box-sizing:border-box}
+#q{width:70%}
+#go{width:28%;background:#d9f0fd}
+#key{width:100%;margin-top:8px}
+main{max-width:600px;margin:auto;padding:10px}
+iframe{width:100%;border:0}
+.v{display:block;width:100%;margin-bottom:14px;padding:0 0 10px;text-align:left;border-radius:12px;overflow:hidden}
+.v img{display:block;width:100%}
+.v b,.v small{display:block;padding:6px 12px 0}
+footer{padding:12px}
+footer a{display:block;margin-top:10px;color:#09577f}
+</style>
+</head>
+<body>
+<header>
+<h1>Vidlibre</h1>
+<input id="q" type="search" placeholder="Buscar en YouTube" aria-label="Buscar en YouTube">
+<button id="go">Buscar</button>
+<input id="key" type="password" placeholder="Tu clave de la API" aria-label="Clave de la API">
+</header>
+<main>
+<div id="watch"></div>
+<p id="msg" role="status">Pega tu clave de la API y toca Buscar.</p>
+<div id="grid"></div>
+</main>
+<footer>
+<span>Videos de YouTube.</span>
+<a href="https://www.youtube.com/t/terms">Condiciones de YouTube</a>
+<a href="https://policies.google.com/privacy">Privacidad de Google</a>
+</footer>
+<script>
+function $(id){return document.getElementById(id)}
+try{$('key').value=localStorage.getItem('yt')||''}catch(e){}
+function texto(s){var t=document.createElement('textarea');t.innerHTML=s;return t.value}
+function el(tag,txt){var e=document.createElement(tag);if(txt)e.textContent=txt;return e}
+function buscar(){
+  var key=$('key').value.trim();
+  if(!key){$('msg').textContent='Falta la clave de la API.';return}
+  try{localStorage.setItem('yt',key)}catch(e){}
+  $('msg').textContent='Buscando…';
+  var x=new XMLHttpRequest();
+  x.open('GET','https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&order=date&videoEmbeddable=true&maxResults=24&q='+encodeURIComponent($('q').value)+'&key='+encodeURIComponent(key));
+  x.onerror=function(){$('msg').textContent='No se pudo conectar.'};
+  x.onload=function(){
+    var d;
+    try{d=JSON.parse(x.responseText)}catch(e){x.onerror();return}
+    if(x.status!==200){$('msg').textContent='Error: '+(d.error&&d.error.message||x.status);return}
+    $('grid').innerHTML='';
+    d.items.forEach(function(v){
+      var b=el('button'),i=el('img');b.className='v';i.src=v.snippet.thumbnails.medium.url;i.alt='';
+      b.appendChild(i);b.appendChild(el('b',texto(v.snippet.title)));b.appendChild(el('small',texto(v.snippet.channelTitle)));
+      b.onclick=function(){ver(v.id.videoId)};$('grid').appendChild(b);
+    });
+    $('msg').textContent=d.items.length?'':'No hay resultados.';
+  };
+  x.send();
+}
+function ver(id){
+  var f=el('iframe'),a=el('a','Si no se reproduce, ábrelo en YouTube');
+  $('watch').innerHTML='';
+  f.src='https://www.youtube.com/embed/'+encodeURIComponent(id);
+  f.setAttribute('allowfullscreen','');f.title='Reproductor de YouTube';
+  a.href='https://www.youtube.com/watch?v='+encodeURIComponent(id);
+  $('watch').appendChild(f);f.height=Math.round(f.offsetWidth*9/16);$('watch').appendChild(a);
+  window.scrollTo(0,0);
+}
+$('go').onclick=buscar;
+$('q').onkeydown=function(e){if(e.keyCode===13)buscar()};
+</script>
+</body>
+</html>
